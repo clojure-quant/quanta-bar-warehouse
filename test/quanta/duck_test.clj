@@ -7,8 +7,7 @@
    [babashka.fs :as fs]
    [quanta.calendar.window :refer [date-range->window]]
    [quanta.bar.protocol :as b]
-   [quanta.bar.db.duck :as duck]
-   [quanta.bar.db.duck.warehouse :as wh]))
+   [quanta.bar.db.duck :as duck]))
 
 ;; Test if duckdb get/append works
 
@@ -51,7 +50,7 @@ window
                 :count 2}]))
 
 (def summary-read
-  (wh/warehouse-summary db-duck [:us :d]))
+  (m/? (b/summary db-duck {:calendar [:us :d]})))
 
 (deftest summary-ok
   (is (= summary-should summary-read) "warehouse summary should match the series"))
