@@ -21,9 +21,17 @@
    otherwise execute-projection throws 'unsupported source array type'.
 
    Source rows are built asset-by-asset with ascending dates, so the storage
-   order is already [:asset :date]. The benchmark therefore does not sort the
-   columnar result; sorting was measured separately and made the columnar path
-   slower still."
+   order is already [:asset :date]. The benchmark compares the unsorted
+   (source-order) columnar result with a variant that sorts the tech dataset
+   after construction.
+
+   Paths:
+
+   - :rows          current warehouse path, ORDER BY in stratum
+   - :columns       columnar result, source order
+   - :columns+sort  columnar result, then tc/order-by on the tech dataset
+   - :sort-only     tc/order-by on an already-built columnar tech dataset
+   - :query-only    the stratum row query without conversion"
   (:require
    [clojure.pprint :refer [print-table]]
    [clojure.string :as str]
@@ -198,7 +206,9 @@
         table (make-table opts)
         rows-path-result (rows-path table opts)
         columnar-ds (columnar-path table opts)
+        columnar-sorted (tc/order-by columnar-ds [:asset :date])
         equality (= rows-path-result columnar-ds)
+        sorted-equality (= rows-path-result columnar-sorted)
         cap (column-cap-check table opts)
         query-only (bench :query-only
                           #(st/q (row-sql opts) {"us_d" table})
@@ -209,13 +219,21 @@
         columns (bench :columns
                        #(columnar-path table opts)
                        repeat)
-        summary [query-only rows columns]]
+        columns-sort (bench :columns+sort
+                           #(tc/order-by (columnar-path table opts)
+                                         [:asset :date])
+                           repeat)
+        sort-only (bench :sort-only
+                        #(tc/order-by columnar-ds [:asset :date])
+                        repeat)
+        summary [query-only rows columns columns-sort sort-only]]
     (println "\nstratum -> tech.ml.dataset conversion benchmark")
     (println "assets:" asset-count
              "rows/asset:" rows-per-asset
              "total rows:" (* asset-count rows-per-asset)
              "repeat:" repeat)
-    (println "row path equals columnar path?" equality)
+    (println "row path equals source-order columnar path?" equality)
+    (println "row path equals sorted columnar path?" sorted-equality)
     (println "columnar result cap:" (pr-str cap))
     (println "\nper-run milliseconds (warm run discarded)")
     (print-table [:path :runs :median-ms]
@@ -224,5 +242,6 @@
                        summary))
     {:options opts
      :equal? equality
+     :equal-after-sort? sorted-equality
      :column-cap cap
      :summary summary}))

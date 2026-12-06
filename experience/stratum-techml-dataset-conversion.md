@@ -140,22 +140,51 @@ The benchmark compares:
 - `:rows` — query + `quanta.bar.db.stratum.impl.ds/query-rows->bars-ds`
   (current warehouse path)
 - `:columns` — two columnar queries + `tech.v3.dataset/new-dataset`
+- `:columns+sort` — the same columnar build, then
+  `tc/order-by [:asset :date]` on the tech dataset
+- `:sort-only` — sorting an already-built columnar tech dataset
 
 On 50 assets × 1,000 rows (`50,000` rows) on JDK 25:
 
 | Path | Time |
 |---|---:|
 | `:query-only` | ~160 ms |
-| `:rows` (current) | ~210–240 ms |
-| `:columns` | ~540–900 ms |
+| `:rows` (current) | ~170–240 ms |
+| `:columns` (source order) | ~550–680 ms |
+| `:columns+sort` | ~625–780 ms |
+| `:sort-only` | ~75–145 ms |
+
+A component breakdown from the same run:
+
+| Stage | Time |
+|---|---:|
+| materialize source arrays | ~1–3 ms |
+| two columnar queries | ~160–250 ms |
+| build tech dataset | ~350–690 ms |
+| `tc/order-by [:asset :date]` | ~75–145 ms |
+
+So removing `ORDER BY` from stratum does make it return columns, and sorting
+the tech dataset afterwards does produce the correct result
+(`row path equals sorted columnar path? true`). But the total is still
+~3–4× slower than the row path. Sorting accounts for only ~75–145 ms; the
+columnar query plus tech-dataset construction is the dominant cost.
+
+Note that the unsorted columnar result does not equal the row path in the
+benchmark because `ORDER BY asset` is lexicographic (`ASSET-1`, `ASSET-10`,
+`ASSET-2`, …) while the generated storage order is numeric. Sorting the tech
+dataset after construction fixes that.
 
 The row path splits roughly into ~160 ms query + ~45 ms conversion. The
-columnar path is slower because it scans twice, materializes the index
-columns, builds tech columns, and handles dict/date conversion.
+columnar path is slower because it scans twice, builds a StringTable for
+`:asset`, converts dict codes and packed dates, and constructs a tech dataset
+column-by-column.
 
 ## Recommendation
 
 - Keep the row-map → `tc/dataset` conversion for full bar-series reads.
+- The “don’t sort in stratum, sort the tech dataset afterwards” variant works
+  and produces an equal dataset, but is ~3–4× slower end-to-end. Sorting is
+  only ~75–145 ms; the columnar build is the bottleneck.
 - Use `stratum.tablecloth` + `tech.v3.dataset/new-dataset` only where the
   source is a `StratumDataset` and the columns are numeric.
 - Revisit `:result :columns` if upstream fixes the 7-column cap and the
