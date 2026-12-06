@@ -3,9 +3,18 @@
  {org.clojure/clojure    {:mvn/version "1.12.4"}
   ; deps for tml-ds storage to nippy and duckdb
   com.taoensso/nippy {:mvn/version "3.6.0"}
-  techascent/tech.io {:mvn/version "4.33"}
+  techascent/tech.io {:mvn/version "4.34"}
   babashka/fs {:mvn/version "0.5.31"}
-  com.techascent/tmducken {:mvn/version "0.10.1-01"}
+  ; tmducken 1.5.5-01 targets DuckDB 1.5.x.
+  com.techascent/tmducken {:mvn/version "1.5.5-01"}
+  ; ducktape uses Panama FFM (JDK 22+). Needs --enable-native-access.
+  ; https://github.com/dynamic-alpha/ducktape
+  ai.dyal/ducktape {:mvn/version "0.1.0-SNAPSHOT"}
+  ; Pin the shared tech.ml.dataset stack used by tablecloth, tmducken and
+  ; ducktape so all three agree on one dataset/ham-fisted version.
+  scicloj/tablecloth {:mvn/version "8.024"}
+  techascent/tech.ml.dataset {:mvn/version "8.024"}
+  techascent/tech.ml.dataset.sql {:mvn/version "7.029"}
   org.pinkgorilla/timbre {:mvn/version "0.0.8"}
   ; stratum (columnar store). Needs JDK 22+ and the vector incubator module.
   org.replikativ/stratum {:mvn/version "0.3.85"}
@@ -20,9 +29,15 @@
   {:jvm-opts ["--add-modules=jdk.incubator.vector"
               "--enable-native-access=ALL-UNNAMED"]}
 
+  :ducktape
+  ;; ducktape uses Panama FFM. Requires JDK 22+ and DuckDB 1.5+.
+  {:jvm-opts ["--enable-native-access=ALL-UNNAMED"
+              "--add-opens=java.base/java.nio=ALL-UNNAMED"]}
+
   :test {:extra-paths ["test"]
          :jvm-opts ["--add-modules=jdk.incubator.vector"
-                    "--enable-native-access=ALL-UNNAMED"]
+                    "--enable-native-access=ALL-UNNAMED"
+                    "--add-opens=java.base/java.nio=ALL-UNNAMED"]
          :extra-deps {io.github.cognitect-labs/test-runner {:git/url "https://github.com/cognitect-labs/test-runner.git"
                                                             :sha "9e35c979860c75555adaff7600070c60004a0f44"}}
          :main-opts ["-m" "cognitect.test-runner"]
@@ -31,15 +46,33 @@
   :performance
   {:extra-paths ["dev/src"]
    :jvm-opts ["--add-modules=jdk.incubator.vector"
-              "--enable-native-access=ALL-UNNAMED"]
+              "--enable-native-access=ALL-UNNAMED"
+              "--add-opens=java.base/java.nio=ALL-UNNAMED"]
    :exec-fn dev.bardb.perf-compare/compare-backends
    :exec-args {:asset-n 50 :repeat 3}}
 
   :perf
   {:extra-paths ["dev/src"]
    :jvm-opts ["--add-modules=jdk.incubator.vector"
-              "--enable-native-access=ALL-UNNAMED"]
+              "--enable-native-access=ALL-UNNAMED"
+              "--add-opens=java.base/java.nio=ALL-UNNAMED"]
    :exec-fn dev.bardb.perf-compare/compare-backends
+   :exec-args {:asset-n 50 :repeat 3}}
+
+  :performance-ducktape
+  {:extra-paths ["dev/src"]
+   :jvm-opts ["--add-modules=jdk.incubator.vector"
+              "--enable-native-access=ALL-UNNAMED"
+              "--add-opens=java.base/java.nio=ALL-UNNAMED"]
+   :exec-fn dev.bardb.perf-compare-ducktape/compare-backends
+   :exec-args {:asset-n 50 :repeat 3}}
+
+  :perf-ducktape
+  {:extra-paths ["dev/src"]
+   :jvm-opts ["--add-modules=jdk.incubator.vector"
+              "--enable-native-access=ALL-UNNAMED"
+              "--add-opens=java.base/java.nio=ALL-UNNAMED"]
+   :exec-fn dev.bardb.perf-compare-ducktape/compare-backends
    :exec-args {:asset-n 50 :repeat 3}}
 
   :experience

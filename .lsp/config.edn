@@ -1,5 +1,6 @@
 {:linters
- {:clojure-lsp/unused-public-var {:exclude [quanta.bar.db.duck]
+ {:clojure-lsp/unused-public-var {:exclude [quanta.bar.db.duck
+                                          quanta.bar.db.ducktape]
                                   :level :off}
   }}
 

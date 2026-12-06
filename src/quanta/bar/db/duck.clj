@@ -19,7 +19,9 @@
   (.exists (java-io/file db-filename)))
 
 (defn find-duckdb-so []
-  (or (System/getenv "DUCKDB_LIB_DIR") "./binaries"))
+  (or (System/getenv "DUCKDB_HOME")
+      (System/getenv "DUCKDB_LIB_DIR")
+      "./binaries"))
 
 (defn- duckdb-start-impl [db-filename]
   (let [duckdb-home (find-duckdb-so)]

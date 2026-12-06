@@ -31,3 +31,4 @@ demo-studio/package.json
 demo-studio/package-lock.json
 demo-studio/karma.conf.js
 demo-studio/shadow-cljs.edn
+target

@@ -4,7 +4,7 @@ bar-warehouse
   - allows to store bars locally in a persistent way
   - this makes sense because bars can be big, so having them locally 
     speeds things up
-  - storages are nippy, duckdb and stratum
+  - storages are nippy, duckdb (tmducken or ducktape) and stratum
 
 
 bar-engine 
@@ -30,9 +30,13 @@ preloader
 
 *unit tests* `clj -M:test`
 
+The ducktape backend needs **JDK 22+**. The supplied `shell.nix` provides
+JDK 25 and DuckDB 1.5.2 (with `DUCKDB_HOME` and `DUCKDB_LIB_DIR` set).
+
 
 ## bardb types
-- duckdb
+- duckdb (tmducken)
+- duckdb (ducktape)
 - stratum
 - nippy
 
@@ -67,6 +71,39 @@ If `clojure` launches an older JVM, point `JAVA_CMD` at a JDK 22+
                   :end   (t/instant "2024-09-08T00:00:00Z")}))
 ```
 
+### ducktape
+
+`quanta.bar.db.ducktape` is the same bardb backend as `quanta.bar.db.duck`,
+but backed by [ducktape](https://github.com/dynamic-alpha/ducktape) instead
+of tmducken. It uses the same table layout and the same bar protocol, so the
+two DuckDB bindings can be swapped or benchmarked directly.
+
+ducktape needs **JDK 22+**, **DuckDB 1.5+**, and the Panama native-access
+flag:
+
+```bash
+clojure -M:ducktape  # adds --enable-native-access=ALL-UNNAMED
+```
+
+```clojure
+(require '[missionary.core :as m]
+         '[tick.core :as t]
+         '[quanta.bar.protocol :as b]
+         '[quanta.bar.db.ducktape :as ducktape])
+
+(def db (ducktape/start-bardb-ducktape "bardb/ducktape"))
+
+(m/? (b/get-bars db
+                 {:asset ["BTCUSDT" "ETHUSDT"]
+                  :calendar [:crypto :d]}
+                 {:start (t/instant "2024-08-01T00:00:00Z")
+                  :end   (t/instant "2024-09-08T00:00:00Z")}))
+```
+
+`DUCKDB_HOME` (ducktape) and `DUCKDB_LIB_DIR` (tmducken) should both point
+at the directory containing `libduckdb.so`. Use `./duckdb-install.sh` or
+`nix-shell` for DuckDB 1.5.2.
+
 ### performance comparison (duckdb vs stratum)
 
 Both backends get the same generated bars, then two read shapes are timed:
@@ -80,6 +117,18 @@ clojure -X:performance :asset-n 100 :repeat 5
 
 The report prints per-run milliseconds and a median `stratum/duck` ratio
 (lower is better for stratum).
+
+### performance comparison (tmducken vs ducktape)
+
+Both DuckDB bindings write the same generated bars. Each run uses a fresh
+DB file and measures append plus three read shapes: single-asset, all assets
+in one query, and one query per asset all in flight. The ratio is
+`tmducken / ducktape` — above 1.0 means ducktape is faster.
+
+```bash
+clojure -X:performance-ducktape
+clojure -X:performance-ducktape :asset-n 100 :repeat 5
+```
 
 
 
