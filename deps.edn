@@ -3,6 +3,8 @@
  {org.clojure/clojure    {:mvn/version "1.12.4"}
   ; deps for tml-ds storage to nippy and duckdb
   com.taoensso/nippy {:mvn/version "3.6.0"}
+  ; hako uses JDK 25 FFM. Needs --enable-native-access=ALL-UNNAMED.
+  com.s-exp/hako {:mvn/version "1.0.0-alpha64"}
   techascent/tech.io {:mvn/version "4.34"}
   babashka/fs {:mvn/version "0.5.31"}
   ; tmducken 1.5.5-01 targets DuckDB 1.5.x.
@@ -31,6 +33,11 @@
 
   :ducktape
   ;; ducktape uses Panama FFM. Requires JDK 22+ and DuckDB 1.5+.
+  {:jvm-opts ["--enable-native-access=ALL-UNNAMED"
+              "--add-opens=java.base/java.nio=ALL-UNNAMED"]}
+
+  :hako
+  ;; hako uses JDK 25 FFM. Requires --enable-native-access.
   {:jvm-opts ["--enable-native-access=ALL-UNNAMED"
               "--add-opens=java.base/java.nio=ALL-UNNAMED"]}
 
@@ -73,6 +80,20 @@
               "--enable-native-access=ALL-UNNAMED"
               "--add-opens=java.base/java.nio=ALL-UNNAMED"]
    :exec-fn dev.bardb.perf-compare-ducktape/compare-backends
+   :exec-args {:asset-n 50 :repeat 3}}
+
+  :performance-nippy-hako
+  {:extra-paths ["dev/src"]
+   :jvm-opts ["--enable-native-access=ALL-UNNAMED"
+              "--add-opens=java.base/java.nio=ALL-UNNAMED"]
+   :exec-fn dev.bardb.perf-compare-nippy-hako/compare-backends
+   :exec-args {:asset-n 50 :repeat 3}}
+
+  :perf-nippy-hako
+  {:extra-paths ["dev/src"]
+   :jvm-opts ["--enable-native-access=ALL-UNNAMED"
+              "--add-opens=java.base/java.nio=ALL-UNNAMED"]
+   :exec-fn dev.bardb.perf-compare-nippy-hako/compare-backends
    :exec-args {:asset-n 50 :repeat 3}}
 
   :experience

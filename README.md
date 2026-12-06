@@ -4,7 +4,7 @@ bar-warehouse
   - allows to store bars locally in a persistent way
   - this makes sense because bars can be big, so having them locally 
     speeds things up
-  - storages are nippy, duckdb (tmducken or ducktape) and stratum
+  - storages are nippy, hako, duckdb (tmducken or ducktape) and stratum
 
 
 bar-engine 
@@ -30,8 +30,9 @@ preloader
 
 *unit tests* `clj -M:test`
 
-The ducktape backend needs **JDK 22+**. The supplied `shell.nix` provides
-JDK 25 and DuckDB 1.5.2 (with `DUCKDB_HOME` and `DUCKDB_LIB_DIR` set).
+The ducktape backend needs **JDK 22+**. The hako backend needs **JDK 25+**.
+The supplied `shell.nix` provides JDK 25 and DuckDB 1.5.2 (with
+`DUCKDB_HOME` and `DUCKDB_LIB_DIR` set).
 
 
 ## bardb types
@@ -39,6 +40,7 @@ JDK 25 and DuckDB 1.5.2 (with `DUCKDB_HOME` and `DUCKDB_LIB_DIR` set).
 - duckdb (ducktape)
 - stratum
 - nippy
+- hako
 
 ### stratum
 
@@ -104,6 +106,46 @@ clojure -M:ducktape  # adds --enable-native-access=ALL-UNNAMED
 at the directory containing `libduckdb.so`. Use `./duckdb-install.sh` or
 `nix-shell` for DuckDB 1.5.2.
 
+### hako
+
+`quanta.bar.db.hako` mirrors the nippy file backend (`append-bars`,
+`get-bars`, `delete-bars`, `summary`) but uses
+[hako](https://github.com/mpenet/hako) for serialization. Both file
+backends share the versioned columnar payload in
+`quanta.bar.db.payload`.
+
+hako needs **JDK 25+** and the Panama native-access flag:
+
+```bash
+clojure -M:hako  # adds --enable-native-access=ALL-UNNAMED
+```
+
+```clojure
+(require '[missionary.core :as m]
+         '[tick.core :as t]
+         '[quanta.bar.protocol :as b]
+         '[quanta.bar.db.hako :as hako])
+
+;; raw .hako files
+(def db (hako/start-bardb-hako "bardb/hako"))
+
+;; or gzip .hako.gz files
+(def db-gz (hako/start-bardb-hako "bardb/hako-gz" {:compress? true}))
+
+(m/? (b/get-bars db
+                 {:asset ["BTCUSDT" "ETHUSDT"]
+                  :calendar [:crypto :d]}
+                 {:start (t/instant "2024-08-01T00:00:00Z")
+                  :end   (t/instant "2024-09-08T00:00:00Z")}))
+```
+
+Storage defaults to uncompressed `.hako`. Pass `{:compress? true}` to
+`start-bardb-hako` for gzipped `.hako.gz` files.
+
+> **Storage format note.** nippy and hako now store the versioned columnar
+> payload (`quanta.bar.db.payload`). `.nippy.gz` files written before this
+> format change (dataset 7 era) must be re-imported.
+
 ### performance comparison (duckdb vs stratum)
 
 Both backends get the same generated bars, then two read shapes are timed:
@@ -130,7 +172,20 @@ clojure -X:performance-ducktape
 clojure -X:performance-ducktape :asset-n 100 :repeat 5
 ```
 
+### performance comparison (nippy vs hako)
 
+Both file backends serialize the same generated bars through the shared
+columnar payload. The benchmark measures write, append, single-asset read,
+multi-asset read, summary, file sizes, and then compares the two codecs
+in memory on the same payload.
+
+```bash
+clojure -X:performance-nippy-hako
+clojure -X:performance-nippy-hako :asset-n 100 :repeat 5
+```
+
+The report shows medians for `nippy`, raw `hako`, and `hako` with gzip.
+The ratio is `nippy / backend` — above 1.0 means the backend is faster.
 
 ## transform types
 - append-only

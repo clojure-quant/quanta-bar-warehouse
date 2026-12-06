@@ -61,7 +61,8 @@
   ; this setting should be in .lsp/config.edn
   ; but the .lsp/congif.edn does not work.
   :clojure-lsp/unused-public-var {:exclude [quanta.bar.db.duck
-                                          quanta.bar.db.ducktape]
+                                          quanta.bar.db.ducktape
+                                          quanta.bar.db.hako]
                                   :level :off}
   
   :unresolved-symbol {:level :info

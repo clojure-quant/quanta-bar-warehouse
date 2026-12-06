@@ -8,6 +8,7 @@
    ;[clojure.java.io :as java-io]
    [tech.v3.io :as io]
    [babashka.fs :as fs :refer [create-dirs]]
+   [quanta.bar.db.payload :as payload]
    [quanta.bar.db.nippy.overview :refer [get-existing-assets create-summary]]
    [quanta.bar.protocol :refer [bardb barsource]])
   (:import (java.io FileNotFoundException)))
@@ -15,11 +16,11 @@
 (defn save-ds [filename ds]
   (let [s (io/gzip-output-stream! filename)]
     (debug "saving series " filename " count: " (tc/row-count ds))
-    (io/put-nippy! s ds)))
+    (io/put-nippy! s (payload/ds->payload ds))))
 
 (defn load-ds [filename]
   (let [s (io/gzip-input-stream filename)
-        ds (io/get-nippy s)]
+        ds (payload/payload->ds (io/get-nippy s))]
     (debug "loaded series " filename " count: " (tc/row-count ds))
     ds))
 
