@@ -48,6 +48,12 @@
               "--enable-native-access=ALL-UNNAMED"]
    :exec-fn experience.stratum-conversion-benchmark/run
    :exec-args {:asset-count 50 :rows-per-asset 1000 :repeat 3}}
+
+  :experience-tablecloth
+  {:extra-paths ["experience/src"]
+   :jvm-opts ["--add-modules=jdk.incubator.vector"
+              "--enable-native-access=ALL-UNNAMED"]
+   :exec-fn experience.stratum-tablecloth-probe/run}
   :lint
   {:extra-deps {clj-kondo/clj-kondo {:mvn/version "2026.01.19"}}
    :main-opts ["-m" "clj-kondo.main"

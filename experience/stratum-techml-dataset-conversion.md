@@ -124,6 +124,49 @@ Our bar engine uses keyword column access (`(:date ds)`, `(:close ds)`), so
 returning `StratumDataset` directly would break downstream code. It would
 also lose dict string values and the packed-instant date type.
 
+## Is including `stratum.tablecloth` alone enough?
+
+No. Requiring `stratum.tablecloth` loads the protocol extensions, but
+`StratumDataset` implements only a subset of the tech.ml.dataset protocols.
+Probe with:
+
+```bash
+clojure -X:experience-tablecloth
+```
+
+Result on stratum `0.3.85` with `stratum.tablecloth` loaded:
+
+| Operation | Result |
+|---|---|
+| `tc/dataset?` | works |
+| `tc/row-count` | works |
+| `tc/column-names` | returns `[nil nil nil]` — wrong |
+| `tc/column :date` | works, but returns raw int64 micros, not `:packed-instant` |
+| `tc/column :asset` | returns dict codes `[0 1 0]`, not `["B" "A" "B"]` |
+| `(:date sd)` keyword lookup | `nil` |
+| `(:date (tc/first sd))` | `nil` |
+| `tc/rows` | row contains asset code `0`, not `"B"` |
+| `tc/select-columns` | throws `Cannot create dataset from empty column map` |
+| `tc/select-rows` | works |
+| `tc/order-by :asset` | sorts by dict codes, not strings — wrong order |
+| `tc/concat` | throws `ClassCastException` |
+| `tc/info` | throws `AbstractMethodError: StratumDataset.iterator() is abstract` |
+
+So “just include the namespace” is necessary but not sufficient for the bar
+warehouse. The missing pieces are:
+
+- `PColumnNames`/`PColumn` protocol support,
+- seq/iterator support for `tc/info` and friends,
+- a fix for `PSelectColumns`,
+- dict-aware string column access and ordering,
+- packed-instant date columns,
+- `ILookup`-style keyword column access (or consumers moved to `ds/column`),
+- `tc/concat` support if concatenation is needed.
+
+Without upstream fixes, a local wrapper implementing the missing protocols is
+the only way to return a stratum value directly. That wrapper is effectively a
+conversion layer, just a lazy one.
+
 ## Benchmark
 
 Run:
@@ -182,6 +225,9 @@ column-by-column.
 ## Recommendation
 
 - Keep the row-map → `tc/dataset` conversion for full bar-series reads.
+- Including `stratum.tablecloth` alone is not sufficient; see the interop
+  probe above. The dict strings, packed dates, column names, ordering and
+  seq/iterator protocols are still missing.
 - The “don’t sort in stratum, sort the tech dataset afterwards” variant works
   and produces an equal dataset, but is ~3–4× slower end-to-end. Sorting is
   only ~75–145 ms; the columnar build is the bottleneck.
