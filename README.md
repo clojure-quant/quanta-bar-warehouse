@@ -4,7 +4,7 @@ bar-warehouse
   - allows to store bars locally in a persistent way
   - this makes sense because bars can be big, so having them locally 
     speeds things up
-  - storages are nippy and duckdb
+  - storages are nippy, duckdb and stratum
 
 
 bar-engine 
@@ -33,7 +33,53 @@ preloader
 
 ## bardb types
 - duckdb
+- stratum
 - nippy
+
+### stratum
+
+`quanta.bar.db.stratum` implements the same `bardb` protocol as duckdb:
+`append-bars`, `get-bars`, `delete-bars` and `summary`. It stores one
+stratum table per `[market interval]` calendar, exactly like the duckdb
+backend, and supports a vector of assets in one `get-bars` call.
+
+Stratum needs **JDK 22+** plus the vector incubator module:
+
+```bash
+clojure -M:stratum  # adds --add-modules=jdk.incubator.vector
+```
+
+If `clojure` launches an older JVM, point `JAVA_CMD` at a JDK 22+
+`bin/java`.
+
+```clojure
+(require '[missionary.core :as m]
+         '[tick.core :as t]
+         '[quanta.bar.protocol :as b]
+         '[quanta.bar.db.stratum :as stratum])
+
+(def db (stratum/start-bardb-stratum "bardb/stratum"))
+
+(m/? (b/get-bars db
+                 {:asset ["BTCUSDT" "ETHUSDT"]
+                  :calendar [:crypto :d]}
+                 {:start (t/instant "2024-08-01T00:00:00Z")
+                  :end   (t/instant "2024-09-08T00:00:00Z")}))
+```
+
+### performance comparison (duckdb vs stratum)
+
+Both backends get the same generated bars, then two read shapes are timed:
+all assets in **one query**, and one query per asset **in flight at the same
+time**.
+
+```bash
+clojure -X:performance
+clojure -X:performance :asset-n 100 :repeat 5
+```
+
+The report prints per-run milliseconds and a median `stratum/duck` ratio
+(lower is better for stratum).
 
 
 

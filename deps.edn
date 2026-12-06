@@ -7,15 +7,40 @@
   babashka/fs {:mvn/version "0.5.31"}
   com.techascent/tmducken {:mvn/version "0.10.1-01"}
   org.pinkgorilla/timbre {:mvn/version "0.0.8"}
+  ; stratum (columnar store). Needs JDK 22+ and the vector incubator module.
+  org.replikativ/stratum {:mvn/version "0.3.85"}
+  org.replikativ/konserve {:mvn/version "0.9.375"}
   ; quanta
   io.github.clojure-quant/quanta-calendar {:mvn/version "0.6.31"} ; to create duckdb schema, scheduler
   }
  :aliases
- {:test {:extra-paths ["test"]
+ {:stratum
+  ;; Stratum needs the vector incubator module and native access. Use this
+  ;; alias (or copy these opts) whenever running code that loads stratum.
+  {:jvm-opts ["--add-modules=jdk.incubator.vector"
+              "--enable-native-access=ALL-UNNAMED"]}
+
+  :test {:extra-paths ["test"]
+         :jvm-opts ["--add-modules=jdk.incubator.vector"
+                    "--enable-native-access=ALL-UNNAMED"]
          :extra-deps {io.github.cognitect-labs/test-runner {:git/url "https://github.com/cognitect-labs/test-runner.git"
                                                             :sha "9e35c979860c75555adaff7600070c60004a0f44"}}
          :main-opts ["-m" "cognitect.test-runner"]
          :exec-fn cognitect.test-runner.api/test}
+
+  :performance
+  {:extra-paths ["dev/src"]
+   :jvm-opts ["--add-modules=jdk.incubator.vector"
+              "--enable-native-access=ALL-UNNAMED"]
+   :exec-fn dev.bardb.perf-compare/compare-backends
+   :exec-args {:asset-n 50 :repeat 3}}
+
+  :perf
+  {:extra-paths ["dev/src"]
+   :jvm-opts ["--add-modules=jdk.incubator.vector"
+              "--enable-native-access=ALL-UNNAMED"]
+   :exec-fn dev.bardb.perf-compare/compare-backends
+   :exec-args {:asset-n 50 :repeat 3}}
   :lint
   {:extra-deps {clj-kondo/clj-kondo {:mvn/version "2026.01.19"}}
    :main-opts ["-m" "clj-kondo.main"
